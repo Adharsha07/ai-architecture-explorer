@@ -1,10 +1,12 @@
+import { fraudArchitecture, FRAUD_TAB, type FraudDecision } from './fraud'
 import {documents} from './data'
 import {retrieve,predict} from './simulation'
 export type Node={name:string,tech:string,icon:string,description:string,steps:string[],risk:string,sample:unknown}
 const node=(name:string,tech:string,icon:string,description:string,steps:string[],risk:string,sample:unknown):Node=>({name,tech,icon,description,steps,risk,sample})
 const colors=['violet','blue','orange','green']
-export const catalog=[{label:"RAG application",title:"Retrieval-augmented generation"},{label:"Prediction application",title:"Prediction pipeline"}]
-export function architecture(kind:number,fail:boolean){
+export const catalog=[{label:"RAG application",title:"Retrieval-augmented generation"},{label:"Prediction application",title:"Prediction pipeline"},{label:"Fraud Investigation",title:"Fraud Investigation"}]
+export function architecture(kind:number,fail:boolean,decision:FraudDecision|null=null){
+ if(kind===FRAUD_TAB)return fraudArchitecture(fail,decision)
  const r=retrieve(fail),p=predict(fail),best=r.ranked[0]
  const trace={trace:'run-042',latency_ms:fail?27:84,version:'v3',feedback:fail?'review':'accepted'}
  const stages=kind?['Model preparation','Request processing','Prediction engine','Observability']:['Data preparation','Request processing','AI execution','Observability']
