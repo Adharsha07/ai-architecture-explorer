@@ -6,13 +6,39 @@ export const FRAUD_TAB = 2
 export const FRAUD_HASH = '#fraud-investigation'
 export const FRAUD_REVIEW_STEP = 9
 
+type Transaction = { amount: number, attemptsLastHour: number }
+type History = { usualAmount: number, usualAttemptsPerHour: number }
+
+// Each signal adds its weight only when the observed value is above the account's usual level.
+export function scoreSignals(transaction: Transaction, history: History) {
+  const signal = (name: string, observed: number, baseline: number, weight: number) =>
+    ({ name, observed, baseline, weight, points: observed > baseline ? weight : 0 })
+  const signals = [
+    signal('Amount above typical spend', transaction.amount, history.usualAmount, 45),
+    signal('More attempts than usual', transaction.attemptsLastHour, history.usualAttemptsPerHour, 30),
+  ]
+  return { signals, score: signals.reduce((total, item) => total + item.points, 0) }
+}
+
+// What feeds each component and where its output goes, in node order.
+export const fraudConnections: [string, string][] = [
+  ['Account records', 'Explain the score, Gather case context'],
+  ['Model release', 'Score the risk'],
+  ['Policy library', 'Check policy evidence'],
+  ['Card payment network', 'Score the risk'],
+  ['Incoming transaction, Risk model snapshot', 'Explain the score'],
+  ['Score the risk, Transaction history', 'Gather case context'],
+  ['Explain the score, Transaction history', 'Check policy evidence'],
+  ['Gather case context, Review policy', 'Draft the case'],
+  ['Check policy evidence', 'Analyst review'],
+  ['Draft the case', 'Finalize case report'],
+  ['Analyst review', 'Audit & team impact'],
+  ['Finalize case report', 'Operations review'],
+]
+
 export function fraudArchitecture(missingEvidence: boolean, decision: FraudDecision | null) {
   const { transaction, history, policy } = fraudFixture
-  const signals = [
-    { name: 'Amount above typical spend', observed: transaction.amount, baseline: history.usualAmount, points: 45 },
-    { name: 'More attempts than usual', observed: transaction.attemptsLastHour, baseline: history.usualAttemptsPerHour, points: 30 },
-  ]
-  const score = signals.reduce((total, signal) => total + signal.points, 0)
+  const { signals, score } = scoreSignals(transaction, history)
   const evidence = missingEvidence ? [] : [policy]
   const recommendation = evidence.length
     ? 'Review the transaction and verify with the cardholder before making a fraud decision.'
@@ -69,6 +95,7 @@ export function fraudArchitecture(missingEvidence: boolean, decision: FraudDecis
   ]
   return {
     nodes,
+    connections: fraudConnections,
     stages: ['Preparation', 'Score & explain', 'Investigate & draft', 'Review & record'],
     colors: ['violet', 'blue', 'orange', 'green'],
     scenario: missingEvidence ? 'Missing policy evidence' : 'Review a flagged payment',
